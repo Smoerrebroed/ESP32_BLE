@@ -15,17 +15,27 @@
 // Define the array of leds
 CRGB ledsHeim[NUM_LEDS];
 CRGB ledsGast[NUM_LEDS];
-CRGB color[10] = {
+CRGB color[] = {
   CRGB::Red,
+  CRGB::Purple,
+  CRGB::Violet,
+  CRGB::Pink,
+  CRGB::HotPink,
+  CRGB::Magenta,
   CRGB::Green,
+  CRGB::DarkGreen,
+  CRGB::LightGreen,
+  CRGB::LightSeaGreen,
+  CRGB::Cyan,
+  CRGB::Turquoise,
   CRGB::Blue,
+  CRGB::DarkBlue,
+  CRGB::LightBlue,
+  CRGB::LightSkyBlue,
+  CRGB::Orange,
   CRGB::Yellow,
   CRGB::White,
-  CRGB::Purple,
-  CRGB::Orange,
-  CRGB::Cyan,
-  CRGB::DarkGreen,
-  CRGB::Magenta
+  CRGB::DarkGray
 };
 
 int farbeHeim = 2;
@@ -91,7 +101,7 @@ class MeineCallbacks: public NimBLECharacteristicCallbacks {
         break;
 
       case 13:
-        if (farbeHeim < 9)
+        if (farbeHeim < 19)
           farbeHeim++;
         else
           farbeHeim = 0;
@@ -110,7 +120,7 @@ class MeineCallbacks: public NimBLECharacteristicCallbacks {
         break;
       
       case 23:
-        if (farbeGast < 9)
+        if (farbeGast < 19)
           farbeGast++;
         else
           farbeGast = 0;
