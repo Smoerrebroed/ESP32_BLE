@@ -175,12 +175,8 @@ void setup() {
   }
   Serial.println("ESP32 NimBLE Server ist initialisiert.");
 
-  #ifdef ESP_PLATFORM
-    NimBLEDevice::setPower(ESP_PWR_LVL_P9); // +9db
-  #else
-    NimBLEDevice::setPower(9); // +9db
-  #endif
-
+  NimBLEDevice::setPower(9); // +9db
+  
   // Server erzeugen
   pServer = NimBLEDevice::createServer();
   pServer->setCallbacks(new MeineServerCallbacks());
