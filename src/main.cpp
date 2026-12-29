@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <FastLED.h>
 #include <NimBLEDevice.h>
+#include <stdio.h>
 
 // How many leds in your strip?
 #define NUM_LEDS 35
@@ -40,6 +41,8 @@ CRGB color[] = {
 
 int farbeHeim = 2;
 int farbeGast = 4;
+int scoreHeim = 0;
+int scoreGast = 0;
 
 int DigitMatrix[11][35] = {
     {0,1,1,1,0, 0,1,0,1,0, 0,1,0,1,0, 0,1,0,1,0, 0,1,0,1,0, 0,1,0,1,0, 0,1,1,1,0}, //0
@@ -62,8 +65,10 @@ class MeineServerCallbacks: public NimBLEServerCallbacks {
 
     FastLED.clear(true);
       for (int j = 0; j < NUM_LEDS; j++) {
-        if (DigitMatrix[0][j]) {
+        if (DigitMatrix[scoreHeim][j]) {
           ledsHeim[j] = color[farbeHeim];
+        }
+        if (DigitMatrix[scoreGast][j]) {
           ledsGast[j] = color[farbeGast];
         }
       }
@@ -78,26 +83,26 @@ class MeineServerCallbacks: public NimBLEServerCallbacks {
 
 /** Bluetooth LE Characteristic Callbacks. */
 class MeineCallbacks: public NimBLECharacteristicCallbacks {
-  std::int8_t iScoreHeim = 0, iScoreGast = 0;
-  
   void onWrite(NimBLECharacteristic* pCharacteristic) {
     std::string rxCommand = pCharacteristic->getValue();
 
-    // Serial.println(rxCommand.c_str());
-
-    int befehl = std::stoi(rxCommand);
+    if (rxCommand.length() != 2 || rxCommand[0] < '0' || rxCommand[0] > '9'
+        || rxCommand[1] < '0' || rxCommand[1] > '9') {
+      return;
+    }
+    int befehl = (rxCommand[0] - '0') * 10 + (rxCommand[1] - '0');
 
     switch (befehl) {
       case 10:
-        iScoreHeim = 0;
+        scoreHeim = 0;
         break;
-    
+
       case 11:
-        if (iScoreHeim < 10) iScoreHeim++;
+        if (scoreHeim < 10) scoreHeim++;
         break;
 
       case 12:
-        if (iScoreHeim > 0) iScoreHeim--;
+        if (scoreHeim > 0) scoreHeim--;
         break;
 
       case 13:
@@ -108,17 +113,17 @@ class MeineCallbacks: public NimBLECharacteristicCallbacks {
         break;
 
       case 20:
-        iScoreGast = 0;
+        scoreGast = 0;
         break;
 
       case 21:
-        if (iScoreGast < 10) iScoreGast++;
+        if (scoreGast < 10) scoreGast++;
         break;
 
       case 22:
-        if (iScoreGast > 0) iScoreGast--;
+        if (scoreGast > 0) scoreGast--;
         break;
-      
+
       case 23:
         if (farbeGast < 19)
           farbeGast++;
@@ -127,22 +132,22 @@ class MeineCallbacks: public NimBLECharacteristicCallbacks {
         break;
 
       default:
-        break;
+        return;
     }
 
     Serial.print("Heim: ");
-    Serial.println(iScoreHeim);
+    Serial.println(scoreHeim);
     Serial.print("Farbe Heim: ");
     Serial.println(farbeHeim);
     Serial.print("Gast: ");
-    Serial.println(iScoreGast);
+    Serial.println(scoreGast);
     Serial.print("Farbe Gast: ");
     Serial.println(farbeGast);
 
     if (befehl > 9 && befehl < 20) {
       FastLED[0].clearLeds();
       for (int j = 0; j < NUM_LEDS; j++) {
-        if (DigitMatrix[iScoreHeim][j])
+        if (DigitMatrix[scoreHeim][j])
           ledsHeim[j] = color[farbeHeim];
       }
       FastLED[0].showLeds(100);
@@ -150,12 +155,18 @@ class MeineCallbacks: public NimBLECharacteristicCallbacks {
     else if (befehl > 19 && befehl < 30) {
       FastLED[1].clearLeds();
       for (int j = 0; j < NUM_LEDS; j++) {
-        if (DigitMatrix[iScoreGast][j])
+        if (DigitMatrix[scoreGast][j])
           ledsGast[j] = color[farbeGast];
       };
       FastLED[1].showLeds(100);
-    } 
-  }  
+    }
+
+    char state[16];
+    snprintf(state, sizeof(state), "%d,%d,%d,%d",
+             scoreHeim, farbeHeim, scoreGast, farbeGast);
+    pCharacteristic->setValue(state);
+    pCharacteristic->notify();
+  }
 };
 
 static NimBLEServer *pServer;
@@ -165,7 +176,7 @@ static NimBLEAdvertising *pAdvertising;
 
 void setup() {
   Serial.begin(115200);
-  
+
   FastLED.addLeds<WS2811, DATA_PIN_1, RGB>(ledsHeim, NUM_LEDS);
   FastLED.addLeds<WS2811, DATA_PIN_2, RGB>(ledsGast, NUM_LEDS);
 
@@ -176,7 +187,7 @@ void setup() {
   Serial.println("ESP32 NimBLE Server ist initialisiert.");
 
   NimBLEDevice::setPower(9); // +9db
-  
+
   // Server erzeugen
   pServer = NimBLEDevice::createServer();
   pServer->setCallbacks(new MeineServerCallbacks());
@@ -185,15 +196,19 @@ void setup() {
   pServiceScore = pServer->createService("5C0A");
 
   // Characteristic erzeugen
-  pCharacteristicScore = pServiceScore->createCharacteristic("1111", NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE);
-  pCharacteristicScore->setValue("0");
+  pCharacteristicScore = pServiceScore->createCharacteristic(
+      "1111", NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::NOTIFY);
+  char initialState[16];
+  snprintf(initialState, sizeof(initialState), "%d,%d,%d,%d",
+           scoreHeim, farbeHeim, scoreGast, farbeGast);
+  pCharacteristicScore->setValue(initialState);
   pCharacteristicScore->setCallbacks(new MeineCallbacks());
   pServiceScore->start();
 
   // Advertising starten
   pAdvertising = NimBLEDevice::getAdvertising();
-  pAdvertising->addServiceUUID(pServiceScore->getUUID()); 
-  pAdvertising->start(); 
+  pAdvertising->addServiceUUID(pServiceScore->getUUID());
+  pAdvertising->start();
 } // End of setup.
 
 // This is the Arduino main loop function.
