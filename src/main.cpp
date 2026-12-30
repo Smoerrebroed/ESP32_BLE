@@ -59,9 +59,9 @@ int DigitMatrix[11][35] = {
   };
 
 class MeineServerCallbacks: public NimBLEServerCallbacks {
-  void onConnect(NimBLEServer *pServer) {
+  void onConnect(NimBLEServer *pServer, NimBLEConnInfo& connInfo) override {
     Serial.print("BLE Client ist verbunden. Adresse: ");
-    Serial.println(pServer->getPeerInfo(0).getAddress());
+    Serial.println(connInfo.getAddress().toString().c_str());
 
     FastLED.clear(true);
       for (int j = 0; j < NUM_LEDS; j++) {
@@ -75,7 +75,7 @@ class MeineServerCallbacks: public NimBLEServerCallbacks {
     FastLED.show();
   }
 
-  void onDisconnect(NimBLEServer *pServer) {
+  void onDisconnect(NimBLEServer *pServer, NimBLEConnInfo& connInfo, int reason) override {
     Serial.println("BLE Client ist getrennt.");
     FastLED.clear(true);
   }
@@ -83,7 +83,7 @@ class MeineServerCallbacks: public NimBLEServerCallbacks {
 
 /** Bluetooth LE Characteristic Callbacks. */
 class MeineCallbacks: public NimBLECharacteristicCallbacks {
-  void onWrite(NimBLECharacteristic* pCharacteristic) {
+  void onWrite(NimBLECharacteristic* pCharacteristic, NimBLEConnInfo& connInfo) override {
     std::string rxCommand = pCharacteristic->getValue();
 
     if (rxCommand.length() != 2 || rxCommand[0] < '0' || rxCommand[0] > '9'
@@ -185,12 +185,16 @@ void setup() {
     NimBLEDevice::init("TTC MJK Herten");
   }
   Serial.println("ESP32 NimBLE Server ist initialisiert.");
+  Serial.print("BT-Adresse: ");
+  Serial.println(NimBLEDevice::getAddress().toString().c_str());
 
   NimBLEDevice::setPower(9); // +9db
 
   // Server erzeugen
   pServer = NimBLEDevice::createServer();
   pServer->setCallbacks(new MeineServerCallbacks());
+  // Seit NimBLE 2.x nicht mehr Standard: nach dem Trennen wieder sichtbar werden
+  pServer->advertiseOnDisconnect(true);
 
   // Service erzeugen
   pServiceScore = pServer->createService("5C0A");
@@ -203,11 +207,13 @@ void setup() {
            scoreHeim, farbeHeim, scoreGast, farbeGast);
   pCharacteristicScore->setValue(initialState);
   pCharacteristicScore->setCallbacks(new MeineCallbacks());
-  pServiceScore->start();
 
   // Advertising starten
   pAdvertising = NimBLEDevice::getAdvertising();
   pAdvertising->addServiceUUID(pServiceScore->getUUID());
+  // Seit NimBLE 2.x wird der Geraetename nicht mehr automatisch mitgesendet
+  pAdvertising->enableScanResponse(true);
+  pAdvertising->setName("TTC MJK Herten");
   pAdvertising->start();
 } // End of setup.
 
