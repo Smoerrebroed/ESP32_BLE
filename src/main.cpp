@@ -39,8 +39,8 @@ CRGB color[] = {
   CRGB::DarkGray
 };
 
-int farbeHeim = 2;
-int farbeGast = 4;
+int farbeHeim = 13;
+int farbeGast = 7;
 int scoreHeim = 0;
 int scoreGast = 0;
 
